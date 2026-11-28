@@ -70,20 +70,24 @@ export default function SupplierManagement() {
   const [search, setSearch] = useState('');
   const [searchBy, setSearchBy] = useState('all');
   const [filterOpen, setFilterOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState(null);
   const [pageError, setPageError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const requestKey = `${page}|${refreshKey}|${search}|${searchBy}`;
+  const loading = loadedKey !== requestKey;
+
   useEffect(() => {
+    const trimmed = searchText.trim();
+    if (trimmed === search) return;
     const timer = setTimeout(() => {
-      setSearch(searchText.trim());
+      setSearch(trimmed);
       setPage(1);
-      setLoading(true);
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchText]);
+  }, [searchText, search]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -102,11 +106,11 @@ export default function SupplierManagement() {
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) setLoadedKey(requestKey);
       });
 
     return () => controller.abort();
-  }, [page, refreshKey, search, searchBy]);
+  }, [page, refreshKey, requestKey, search, searchBy]);
 
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -117,7 +121,6 @@ export default function SupplierManagement() {
     setSearchText('');
     setSearch('');
     setPage(1);
-    setLoading(true);
     setRefreshKey((current) => current + 1);
   }
 
@@ -128,7 +131,6 @@ export default function SupplierManagement() {
       await apiDelete(`/suppliers/${dialog.supplier.id}`);
       toast.success('Xoá nhà cung cấp thành công');
       setDialog(null);
-      setLoading(true);
       if (suppliers.length === 1 && page > 1) setPage((current) => current - 1);
       else setRefreshKey((current) => current + 1);
     } catch (error) {
@@ -180,7 +182,7 @@ export default function SupplierManagement() {
           {filterOpen && (
             <label className="supplier-filter-menu">
               <span>Tìm kiếm theo</span>
-              <select value={searchBy} onChange={(event) => { setLoading(true); setSearchBy(event.target.value); setPage(1); }}>
+              <select value={searchBy} onChange={(event) => { setSearchBy(event.target.value); setPage(1); }}>
                 {searchOptions.map((option) => (
                   <option value={option.value} key={option.value}>{option.label}</option>
                 ))}
@@ -193,7 +195,7 @@ export default function SupplierManagement() {
       {pageError && (
         <div className="supplier-error" role="alert">
           <span>{pageError}</span>
-          <button type="button" onClick={() => { setLoading(true); setRefreshKey((current) => current + 1); }}>Thử lại</button>
+          <button type="button" onClick={() => setRefreshKey((current) => current + 1)}>Thử lại</button>
         </div>
       )}
 
@@ -253,11 +255,11 @@ export default function SupplierManagement() {
         <footer className="supplier-table-footer">
           <span>Hiển thị {rangeStart}–{rangeEnd} trong tổng số {total} nhà cung cấp</span>
           <nav className="supplier-pagination" aria-label="Phân trang nhà cung cấp">
-            <button type="button" disabled={page <= 1 || loading} onClick={() => { setLoading(true); setPage((current) => current - 1); }} aria-label="Trang trước">
+            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)} aria-label="Trang trước">
               <FiChevronLeft aria-hidden="true" />
             </button>
             <span aria-current="page">{page}</span>
-            <button type="button" disabled={page >= pageCount || loading} onClick={() => { setLoading(true); setPage((current) => current + 1); }} aria-label="Trang sau">
+            <button type="button" disabled={page >= pageCount || loading} onClick={() => setPage((current) => current + 1)} aria-label="Trang sau">
               <FiChevronRight aria-hidden="true" />
             </button>
           </nav>

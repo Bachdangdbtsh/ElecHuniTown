@@ -20,26 +20,26 @@ export default function ReviewForm({ productId }) {
 
     setLoading(true);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_URL}/comment/create`, {
+      const res = await fetch("/api/backend/comment/create", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           productId: productId,
           rating: rating,
-          content: content,
+          content: content.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
-      if (data.code === "success") {
+      if (res.ok && data?.code === "success") {
         toast.success("Đánh giá thành công!");
         setContent(""); 
         router.refresh();
       } else {
-        toast.error(data.message);
+        toast.error(data?.message || `Không thể gửi đánh giá (${res.status})`);
       }
-    } catch (error) {
+    } catch {
       toast.error("Lỗi kết nối server");
     } finally {
       setLoading(false);

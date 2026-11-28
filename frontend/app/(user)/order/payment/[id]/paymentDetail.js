@@ -93,6 +93,8 @@ export default function PaymentDetail({ id }) {
     fetch(`/api/backend/order/pay/${id}`,{
       method:"POST",
       credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ returnOrigin: window.location.origin }),
     })
     .then(res=>res.json())
     .then(data=>{

@@ -746,6 +746,20 @@ const vnpay = new VNPay({
   }, // tùy chọn
 });
 
+function resolveFrontendOrigin(candidate) {
+  const fallback = env.clientOrigin.replace(/\/+$/, '');
+  if (typeof candidate !== 'string' || !candidate.trim()) return fallback;
+  const normalized = candidate.trim().replace(/\/+$/, '');
+  if (
+    normalized === fallback ||
+    /^https:\/\/elec-huni-town(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(normalized) ||
+    /^http:\/\/localhost:\d+$/.test(normalized)
+  ) {
+    return normalized;
+  }
+  return fallback;
+}
+
 // API xử lý đơn hàng
 router.post('/order/pay/:id', async (req, res) => {
   try {
@@ -771,18 +785,21 @@ router.post('/order/pay/:id', async (req, res) => {
       hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
     }).formatToParts(new Date()).map((part) => [part.type, part.value]));
     const paymentCreatedAt = Number(order.paymentCreatedAt || `${paymentParts.year}${paymentParts.month}${paymentParts.day}${paymentParts.hour}${paymentParts.minute}${paymentParts.second}`);
+    const frontendOrigin = resolveFrontendOrigin(req.body?.returnOrigin);
+    const forwardedIp = typeof req.headers['x-forwarded-for'] === 'string'
+      ? req.headers['x-forwarded-for'].split(',')[0].trim()
+      : '';
+    const rawIp = forwardedIp || req.ip || req.socket?.remoteAddress || '127.0.0.1';
+    const clientIp = rawIp === '::1' ? '127.0.0.1' : rawIp.replace(/^::ffff:/, '');
+
     const paymentUrl = vnpay.buildPaymentUrl({
       vnp_Amount: order.totalCost,
-      vnp_IpAddr:
-        req.headers['x-forwarded-for'] ||
-        req.connection.remoteAddress ||
-        req.socket.remoteAddress ||
-        req.ip,
+      vnp_IpAddr: clientIp,
       vnp_TxnRef: order.id,
       vnp_CreateDate: paymentCreatedAt,
       vnp_OrderInfo: `Thanh toan don hang ${order.id}`,
       vnp_OrderType: ProductCode.Other,
-      vnp_ReturnUrl: `${env.serverOrigin.replace(/\/+$/, '')}/vnpay-return`,
+      vnp_ReturnUrl: `${frontendOrigin}/api/backend/vnpay-return`,
       vnp_Locale: VnpLocale.VN,
     });
     await prisma.order.update({ where: { id: orderId }, data: { paymentCreatedAt: String(paymentCreatedAt) } });
@@ -810,7 +827,7 @@ router.get('/vnpay-return', async (req, res) => {
       return res.send('Xác thực tính toàn vẹn dữ liệu thất bại');
     }
     if (!verifyResult.isSuccess) {
-      return res.redirect(`${env.clientOrigin.replace(/\/+$/, '')}/order/payment/${encodeURIComponent(verifyResult.vnp_TxnRef)}?payment=failed`);
+      return res.redirect(`/order/payment/${encodeURIComponent(verifyResult.vnp_TxnRef)}?payment=failed`);
     }
 
     const orderId = verifyResult.vnp_TxnRef;
@@ -838,7 +855,7 @@ router.get('/vnpay-return', async (req, res) => {
       }
       await recordSale(tx, order, order.customerId);
     });
-    return res.redirect(`${env.clientOrigin.replace(/\/+$/, '')}/order/payment/${orderId}?payment=success`);
+    return res.redirect(`/order/payment/${encodeURIComponent(orderId)}?payment=success`);
 
   } catch (error) {
     console.error('Lỗi xác thực Return URL:', error);

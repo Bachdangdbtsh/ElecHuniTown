@@ -1,10 +1,11 @@
 import { cookies } from 'next/headers';
 
-const API_BASE =
+const API_BASE = (
   process.env.INTERNAL_API_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
   process.env.NEXT_PUBLIC_URL ||
-  'http://localhost:4000';
+  'http://localhost:4000'
+).replace(/\/+$/, '');
 
 /**
  * Server-side session check. Safe during prerender (cookies may reject).

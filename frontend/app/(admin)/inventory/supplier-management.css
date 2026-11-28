@@ -374,9 +374,10 @@
 }
 
 .supplier-table-state {
+  width: auto !important;
   height: 112px !important;
   color: #748093 !important;
-  text-align: center;
+  text-align: center !important;
   white-space: normal !important;
 }
 

@@ -167,14 +167,17 @@ export async function getProfitTotals(start, end) {
     WHERE rr.status = 'REFUNDED'::"ReturnStatus"
       AND rr."refundedAt" >= ${start} AND rr."refundedAt" < ${end}`;
 
-  const [damaged] = await prisma.$queryRaw`
-    SELECT COALESCE(SUM(si.quantity::float8 * si."unitCost"), 0)::float8 AS other
+  // Hàng hỏng được định giá theo giá nhập bình quân (như giá vốn), không theo giá bán
+  // lưu trong StockIssueItem.unitCost, để chi phí phát sinh không bị tính cao.
+  const [damaged] = await prisma.$queryRaw(Prisma.sql`
+    SELECT COALESCE(SUM(si.quantity::float8 * COALESCE(cost.unit_cost, 0)), 0)::float8 AS other
     FROM "StockIssueItem" si
     JOIN "StockIssue" s ON s.id = si."issueId"
+    LEFT JOIN (${costSubquery(end)}) cost ON cost.product_id = si."productId"
     WHERE s.type = 'DAMAGED'::"StockIssueType"
       AND s.status = 'APPROVED'::"DocumentStatus"
       AND COALESCE(s."handledAt", s."createdAt") >= ${start}
-      AND COALESCE(s."handledAt", s."createdAt") < ${end}`;
+      AND COALESCE(s."handledAt", s."createdAt") < ${end}`);
 
   return {
     revenue: num(sales.revenue),

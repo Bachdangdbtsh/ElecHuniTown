@@ -21,7 +21,7 @@ Khoảng cách tối đa giữa `from` và `to` là **366 ngày** (`MAX_RANGE_DA
 - "Khách hàng mới" = `User` có vai trò mã `CUSTOMER` tạo trong kỳ.
 - Bán chạy/chậm tính theo kỳ từ `Order_contain_product`, không dùng cột `Product.sold` (tổng cả đời).
 - Giá vốn (UC_50) = bình quân gia quyền `StockReceiptItem.unitCost` của các phiếu nhập **đã duyệt** tạo trước cuối kỳ, nhân với số lượng bán.
-- Chi phí phát sinh (UC_50) = tiền hoàn của yêu cầu `REFUNDED` trong kỳ + giá trị hàng hỏng của phiếu xuất `DAMAGED` đã duyệt.
+- Chi phí phát sinh (UC_50) = tiền hoàn của yêu cầu `REFUNDED` trong kỳ + giá trị hàng hỏng của phiếu xuất `DAMAGED` đã duyệt, định giá theo giá nhập bình quân (như giá vốn), không theo giá bán.
 - Doanh thu ở UC_51 được phân bổ từ `Order.totalCost` theo tỷ lệ giá trị hàng, nên tổng các dòng khớp đúng doanh thu UC_49/UC_50.
 
 ## Phân quyền

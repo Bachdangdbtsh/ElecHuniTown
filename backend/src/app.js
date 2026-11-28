@@ -21,11 +21,25 @@ import orderRoutes from './modules/order/order.route.js';
 import { ORDER_AUTO_CONFIRM, SIMULATED_SHIPPING } from './config/order.js';
 
 export const app = express();
+app.set('trust proxy', 1);
+
+const allowedClientOrigin = env.clientOrigin.replace(/\/+$/, '');
 
 // CORS must allow credentials for httpOnly cookie auth
 app.use(
   cors({
-    origin: env.clientOrigin,
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/+$/, '');
+      if (
+        normalized === allowedClientOrigin ||
+        /^https:\/\/elec-huni-town(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(normalized) ||
+        (env.nodeEnv !== 'production' && /^http:\/\/localhost:\d+$/.test(normalized))
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   }),
 );

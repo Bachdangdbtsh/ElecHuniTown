@@ -89,7 +89,9 @@ export default function AccountChangeRequests({ currentUser }) {
       {message && <div className="auth-success" role="status">{message}</div>}
       {loading ? <p>Đang tải yêu cầu...</p> : (
         <>
-          <form onSubmit={submit} style={{ display: 'grid', gap: 12, maxWidth: 460 }}>
+          {pending ? (
+            <p className="eht-card-desc">Bạn đang có một yêu cầu chờ xét duyệt. Xem nội dung và trạng thái ở lịch sử bên dưới.</p>
+          ) : <form onSubmit={submit} className="eht-field-grid">
             <div className="form-group">
               <label htmlFor="new-account-email">Email mới (nếu cần đổi)</label>
               <input id="new-account-email" type="email" className="form-control" value={newEmail}
@@ -110,16 +112,18 @@ export default function AccountChangeRequests({ currentUser }) {
               <textarea id="account-change-reason" className="form-control" value={reason}
                 onChange={(e) => setReason(e.target.value)} minLength={5} required disabled={pending || saving} />
             </div>
-            <button type="submit" className="eht-btn eht-btn-primary" disabled={pending || saving}>
-              {pending ? 'Đang chờ duyệt' : saving ? 'Đang gửi...' : 'Gửi yêu cầu'}
-            </button>
-          </form>
+            <div>
+              <button type="submit" className="eht-btn eht-btn-primary" disabled={saving}>
+                {saving ? 'Đang gửi…' : 'Gửi yêu cầu'}
+              </button>
+            </div>
+          </form>}
           {requests.length > 0 && (
             <div style={{ marginTop: 20 }}>
               <h3 style={{ marginBottom: 8 }}>Lịch sử yêu cầu</h3>
               {requests.map((request) => (
                 <div key={request.id} style={{ padding: '10px 0', borderTop: '1px solid #ddd' }}>
-                  <strong>{statusLabels[request.status] || request.status}</strong>
+                  <span className={`eht-badge ${request.status === 'APPROVED' ? 'eht-badge-ok' : request.status === 'REJECTED' ? 'eht-badge-lock' : ''}`}>{statusLabels[request.status] || request.status}</span>
                   {' · '}{[
                     request.changes?.email && `Email: ${request.changes.email}`,
                     request.changes?.fullName && `Tên: ${request.changes.fullName}`,

@@ -1,222 +1,231 @@
 'use client';
 
-import { useState } from 'react';
-import { useApi } from '../_lib/useApi';
-import AsyncSection from '../_components/AsyncSection';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { FiChevronLeft, FiChevronRight, FiSearch, FiShield, FiUser } from 'react-icons/fi';
 import { apiPut } from '@/lib/api';
+import AsyncSection from '../_components/AsyncSection';
+import { useApi } from '../_lib/useApi';
 
-const ADMIN_LOCKED_PERMS = new Set(['USER_VIEW', 'ROLE_MANAGE', 'CHANGE_REQUEST_REVIEW']);
+const roleOptions = [
+  ['all', 'Tất cả vai trò'],
+  ['ADMIN', 'Quản trị viên'],
+  ['STAFF', 'Nhân viên'],
+  ['SHOP_OWNER', 'Chủ ứng dụng'],
+  ['CUSTOMER', 'Khách hàng'],
+];
 
-export default function AdminRolesPage() {
-  const matrixState = useApi('/roles/matrix');
-  const [selectedRoleId, setSelectedRoleId] = useState(null);
-  const [draftPerms, setDraftPerms] = useState(null);
+function asMap(overrides) {
+  return new Map(overrides.map(({ permissionId, allowed }) => [permissionId, allowed]));
+}
+
+function PermissionsEditor({ userId, setHasDraft }) {
+  const state = useApi(`/roles/users/${userId}/permissions`);
+  const [draft, setDraft] = useState(null);
+  const [search, setSearch] = useState('');
+  const [customOnly, setCustomOnly] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('');
-  const [statusErr, setStatusErr] = useState('');
+  const [feedback, setFeedback] = useState(null);
+  const [savedConfig, setSavedConfig] = useState(null);
 
-  const roles = matrixState.data?.roles ?? [];
-  const effectiveRoleId = selectedRoleId ?? roles[0]?.id ?? null;
-  const selectedRole = roles.find((r) => r.id === effectiveRoleId) ?? null;
-
-  function handleSelectRole(role) {
-    setSelectedRoleId(role.id);
-    setDraftPerms(null);
-    setStatusMsg('');
-    setStatusErr('');
-  }
-
-  function handleTogglePerm(perm) {
-    if (!selectedRole) return;
-    if (selectedRole.code === 'ADMIN' && ADMIN_LOCKED_PERMS.has(perm.code)) return;
-    setStatusMsg('');
-    setStatusErr('');
-    setDraftPerms((prev) => {
-      const next = new Set(prev ?? selectedRole.assignedPermissionIds ?? []);
-      if (next.has(perm.id)) {
-        next.delete(perm.id);
-      } else {
-        next.add(perm.id);
-      }
-      return next;
-    });
-  }
-
-  function handleResetDraft() {
-    setDraftPerms(null);
-    setStatusMsg('');
-    setStatusErr('');
-  }
-
-  async function handleSavePermissions() {
-    if (!effectiveRoleId || !selectedRole) return;
-    const permissionIds = Array.from(draftPerms ?? selectedRole.assignedPermissionIds ?? []);
+  async function save() {
     setSaving(true);
-    setStatusMsg('');
-    setStatusErr('');
+    setFeedback(null);
     try {
-      await apiPut(`/roles/${effectiveRoleId}/permissions`, { permissionIds });
-      setDraftPerms(null);
-      setStatusMsg('Cập nhật phân quyền thành công.');
-      matrixState.reload();
-    } catch (err) {
-      setStatusErr(err.message);
+      const updated = await apiPut(`/roles/users/${userId}/permissions`, {
+        overrides: Array.from(draft.values, ([permissionId, allowed]) => ({ permissionId, allowed })),
+        previousOverrides: draft.previous,
+      });
+      setSavedConfig(updated);
+      setDraft(null);
+      setHasDraft(false);
+      state.reload();
+      setFeedback({ text: 'Đã lưu quyền của tài khoản.' });
+    } catch (error) {
+      if (error.status === 409) state.reload();
+      setFeedback({ error: true, text: error.message });
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div>
-      <div style={{ marginBottom: 20 }}>
-        {statusMsg && <div className="auth-success" style={{ marginBottom: 12 }}>{statusMsg}</div>}
-        {statusErr && <div className="auth-error" style={{ marginBottom: 12 }}>{statusErr}</div>}
-        <h1 style={{ fontSize: 28, fontWeight: 800 }}>Phân quyền truy cập</h1>
-        <p style={{ fontSize: 14, color: 'var(--muted)', marginTop: 4 }}>
-          Cấu hình quyền hạn chức năng theo từng vai trò trong hệ thống
-        </p>
-      </div>
+    <AsyncSection state={state.status === 'loading' && savedConfig ? { ...state, data: savedConfig } : state} minHeight={320}>
+      {({ user, permissionGroups, overrides }) => {
+        const saved = asMap(overrides);
+        const values = draft?.values ?? saved;
+        const changed = draft !== null && (values.size !== saved.size
+          || [...values].some(([id, allowed]) => saved.get(id) !== allowed));
+        const all = permissionGroups.flatMap((group) => group.permissions);
+        const allowedCount = all.filter((permission) => permission.applicable && !permission.legacy && (values.get(permission.id) ?? permission.inherited)).length;
+        const term = search.trim().toLocaleLowerCase('vi');
+        const filtered = permissionGroups.map((group) => ({
+          ...group,
+          permissions: group.permissions.filter((permission) =>
+            (!customOnly || values.has(permission.id))
+            && (!term || `${permission.name} ${permission.code}`.toLocaleLowerCase('vi').includes(term))),
+        })).filter((group) => group.permissions.length);
+        const canEdit = all.some((permission) => !permission.restriction);
 
-      <AsyncSection state={matrixState} minHeight={300}>
-        {(data) => {
-          const currentRole =
-            data.roles.find((r) => r.id === (selectedRoleId ?? data.roles[0]?.id)) ?? data.roles[0];
-          const serverPermSet = new Set(currentRole?.assignedPermissionIds ?? []);
-          const currentPermSet = draftPerms ?? serverPermSet;
-          const hasChanges =
-            draftPerms !== null &&
-            (draftPerms.size !== serverPermSet.size ||
-              Array.from(draftPerms).some((id) => !serverPermSet.has(id)));
+        function change(permissionId, value) {
+          const next = new Map(values);
+          if (value === 'default') next.delete(permissionId);
+          else next.set(permissionId, value === 'allow');
+          setDraft({ values: next, previous: draft?.previous ?? overrides });
+          setHasDraft(next.size !== saved.size || [...next].some(([id, allowed]) => saved.get(id) !== allowed));
+          setFeedback(null);
+        }
 
-          return (
-            <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 24, alignItems: 'start' }}>
-              {/* Cột danh sách vai trò */}
-              <div className="st-panel" style={{ padding: 16 }}>
-                <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Danh sách vai trò</h2>
-                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {data.roles.map((r) => {
-                    const isCurrent = r.id === currentRole?.id;
+        return (
+          <div className="admin-permission-editor">
+            <section className="st-panel admin-permission-header">
+              <div>
+                <h2>{user.fullName}</h2>
+                <p className="eht-page-sub">{user.email} · {user.roleName}</p>
+                <span className={`eht-badge ${user.isActive ? 'eht-badge-ok' : 'eht-badge-lock'}`}>
+                  {user.isActive ? 'Đang hoạt động' : 'Bị khóa'}
+                </span>
+              </div>
+              <div className="admin-permission-totals">
+                <strong>{allowedCount}</strong><span>quyền hiệu lực</span>
+                <strong>{values.size}</strong><span>tùy chỉnh riêng</span>
+              </div>
+            </section>
+
+            {feedback && <div className={feedback.error ? 'auth-error' : 'auth-success'} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</div>}
+            {!canEdit && <p className="st-panel">Tài khoản này dùng quyền mặc định của vai trò. Quyền vận hành chỉ dành cho tài khoản nội bộ.</p>}
+
+            <div className="st-panel admin-permission-tools">
+              <label className="admin-search-field">
+                <FiSearch aria-hidden="true" />
+                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Tìm quyền" placeholder="Tìm tên hoặc mã quyền" />
+              </label>
+              <label className="admin-custom-filter"><input type="checkbox" checked={customOnly} onChange={(event) => setCustomOnly(event.target.checked)} /> Chỉ quyền tùy chỉnh</label>
+            </div>
+
+            {canEdit && (
+              <div className="st-panel admin-permission-footer">
+                <span aria-live="polite">{changed ? 'Có thay đổi chưa lưu' : 'Đã đồng bộ'}</span>
+                <div className="admin-inline-actions">
+                  <button type="button" className="eht-btn" disabled={!values.size || saving} onClick={() => {
+                    setDraft({ values: new Map(), previous: draft?.previous ?? overrides });
+                    setHasDraft(saved.size > 0);
+                  }}>Về mặc định</button>
+                  <button type="button" className="eht-btn" disabled={!draft || saving} onClick={() => { setDraft(null); setHasDraft(false); setFeedback(null); }}>Hoàn tác</button>
+                  <button type="button" className="eht-btn eht-btn-primary" disabled={!changed || saving || state.status === 'loading'} onClick={save}>{saving ? 'Đang lưu…' : 'Lưu quyền'}</button>
+                </div>
+              </div>
+            )}
+
+            <div className="admin-permission-groups">
+              {filtered.length === 0 && <p className="st-panel">Không tìm thấy quyền phù hợp.</p>}
+              {filtered.map((group) => (
+                <section key={group.id} className="st-panel admin-user-permission-group">
+                  <div className="admin-card-heading"><h3>{group.name}</h3><span>{group.permissions.length} quyền</span></div>
+                  {group.permissions.map((permission) => {
+                    const allowed = values.get(permission.id) ?? permission.inherited;
+                    const value = values.has(permission.id) ? (values.get(permission.id) ? 'allow' : 'deny') : 'default';
                     return (
-                      <li key={r.id}>
-                        <button
-                          type="button"
-                          className="adm-nav-item"
-                          style={{
-                            width: '100%',
-                            textAlign: 'left',
-                            cursor: 'pointer',
-                            border: 'none',
-                            background: isCurrent ? 'var(--ink)' : 'transparent',
-                            color: isCurrent ? '#fff' : 'var(--ink)',
-                          }}
-                          onClick={() => handleSelectRole(r)}
-                        >
-                          <p style={{ fontWeight: 700 }}>{r.name}</p>
-                          <p style={{ fontSize: 11, opacity: 0.8 }}>{r.userCount} người dùng</p>
-                        </button>
-                      </li>
+                      <div className="admin-user-permission-row" key={permission.id}>
+                        <div>
+                          <strong>{permission.name}</strong>
+                          <small>{permission.restriction || `Mặc định: ${permission.inherited ? 'Cho phép' : 'Không cấp'}`}</small>
+                        </div>
+                        <span className={`eht-badge ${permission.applicable && allowed ? 'eht-badge-ok' : ''}`}>
+                          {!permission.applicable ? 'Ngoài vai trò' : permission.legacy ? 'Theo cơ chế hiện tại' : allowed ? 'Có quyền' : 'Không có quyền'}
+                        </span>
+                        {!permission.restriction && (
+                          <select aria-label={permission.name} className="form-control" value={value} disabled={saving || state.status === 'loading'} onChange={(event) => change(permission.id, event.target.value)}>
+                            <option value="default">Theo vai trò</option>
+                            <option value="allow">Cấp riêng</option>
+                            <option value="deny">Chặn riêng</option>
+                          </select>
+                        )}
+                      </div>
                     );
                   })}
-                </ul>
-              </div>
-
-              {/* Cột ma trận quyền */}
-              <div className="st-panel">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
-                  <div>
-                    <h2 style={{ fontSize: 18, fontWeight: 800 }}>{currentRole?.name}</h2>
-                    <p style={{ fontSize: 13, color: 'var(--muted)' }}>{currentRole?.description}</p>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {hasChanges && !saving && (
-                      <button
-                        type="button"
-                        className="eht-btn"
-                        onClick={handleResetDraft}
-                        style={{ cursor: 'pointer' }}
-                      >
-                        Hoàn tác
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="eht-btn eht-btn-primary"
-                      disabled={saving}
-                      onClick={handleSavePermissions}
-                      style={{
-                        boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)',
-                        transition: 'all 0.2s ease',
-                        cursor: saving ? 'not-allowed' : 'pointer',
-                        opacity: saving ? 0.75 : 1,
-                      }}
-                    >
-                      {saving ? '⏳ Đang lưu...' : '💾 Lưu phân quyền'}
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                  {data.permissionGroups.map((g) => (
-                    <div key={g.id} style={{ borderBottom: '1px solid var(--line)', paddingBottom: 16 }}>
-                      <p style={{ fontWeight: 700, fontSize: 15, marginBottom: 10, color: 'var(--ink)' }}>{g.name}</p>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
-                        {g.permissions.map((p) => {
-                          const checked = currentPermSet.has(p.id);
-                          const isLocked = currentRole?.code === 'ADMIN' && ADMIN_LOCKED_PERMS.has(p.code);
-                          return (
-                            <label
-                              key={p.id}
-                              title={isLocked ? 'Quyền cốt lõi của Quản trị viên, không thể gỡ bỏ' : undefined}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: 8,
-                                fontSize: 13,
-                                cursor: isLocked ? 'not-allowed' : 'pointer',
-                                opacity: isLocked ? 0.8 : 1,
-                                background: checked ? 'var(--mint-soft)' : '#f8fafc',
-                                padding: '8px 12px',
-                                borderRadius: 8,
-                                border: checked ? '1px solid var(--mint)' : '1px solid var(--line)',
-                              }}
-                            >
-                              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  disabled={isLocked || saving}
-                                  onChange={() => handleTogglePerm(p)}
-                                />
-                                <span>{p.name}</span>
-                              </span>
-                              {isLocked && (
-                                <span
-                                  style={{
-                                    fontSize: 11,
-                                    fontWeight: 600,
-                                    color: '#047857',
-                                    background: '#d1fae5',
-                                    padding: '2px 6px',
-                                    borderRadius: 4,
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  Bắt buộc
-                                </span>
-                              )}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                </section>
+              ))}
             </div>
-          );
-        }}
-      </AsyncSection>
+
+          </div>
+        );
+      }}
+    </AsyncSection>
+  );
+}
+
+function UserPermissionsPage() {
+  const searchParams = useSearchParams();
+  const requestedId = Number(searchParams.get('userId'));
+  const [selectedId, setSelectedId] = useState(Number.isInteger(requestedId) && requestedId > 0 ? requestedId : null);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [search, setSearch] = useState('');
+  const [role, setRole] = useState('all');
+  const [page, setPage] = useState(1);
+  const editor = useRef(null);
+  const users = useApi('/admin/users', { ...(search.trim() ? { search: search.trim() } : {}), role, page, limit: 8 });
+
+  useEffect(() => {
+    if (selectedId && window.matchMedia('(max-width: 820px)').matches) {
+      editor.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [selectedId]);
+
+  function selectUser(id) {
+    if (id === selectedId) return;
+    if (hasDraft && !window.confirm('Bỏ các thay đổi chưa lưu của tài khoản đang chọn?')) return;
+    setHasDraft(false);
+    setSelectedId(id);
+  }
+
+  return (
+    <div>
+      <header className="eht-section-head">
+        <div>
+          <h1 className="eht-page-title">Phân quyền người dùng</h1>
+          <p className="eht-page-sub">Chọn một tài khoản để xem quyền mặc định và chỉnh quyền riêng.</p>
+        </div>
+      </header>
+      <div className="admin-user-permission-layout">
+        <section className="st-panel admin-permission-user-list">
+          <div className="admin-card-heading"><h3><FiUser aria-hidden="true" /> Người dùng</h3></div>
+          <label className="admin-search-field">
+            <FiSearch aria-hidden="true" />
+            <input aria-label="Tìm người dùng" type="search" placeholder="Tên, email hoặc điện thoại" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+          </label>
+          <select className="form-control" aria-label="Lọc theo vai trò" value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }}>
+            {roleOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <AsyncSection state={users} isEmpty={(data) => !data.items.length} emptyText="Không tìm thấy tài khoản." minHeight={120}>
+            {({ items, pagination }) => (
+              <>
+                <ul className="eht-role-list">
+                  {items.map((user) => (
+                    <li key={user.id}>
+                      <button type="button" className="eht-role-choice" aria-pressed={selectedId === user.id} onClick={() => selectUser(user.id)}>
+                        <strong>{user.fullName}</strong><small>{user.email}</small><small>{user.roleName}{user.isActive ? '' : ' · Bị khóa'}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <nav className="admin-permission-pagination" aria-label="Phân trang danh sách">
+                  <button className="eht-icon-btn" type="button" aria-label="Trang trước" disabled={page <= 1} onClick={() => setPage(page - 1)}><FiChevronLeft aria-hidden="true" /></button>
+                  <span>Trang {pagination.page} / {pagination.totalPages}</span>
+                  <button className="eht-icon-btn" type="button" aria-label="Trang sau" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}><FiChevronRight aria-hidden="true" /></button>
+                </nav>
+              </>
+            )}
+          </AsyncSection>
+        </section>
+        {selectedId ? <div ref={editor} className="admin-permission-editor-anchor"><PermissionsEditor key={selectedId} userId={selectedId} setHasDraft={setHasDraft} /></div> : (
+          <div className="st-panel admin-permission-placeholder"><FiShield aria-hidden="true" /><h2>Chọn một tài khoản</h2><p>Quyền và trạng thái của tài khoản được chọn sẽ hiển thị ở đây.</p></div>
+        )}
+      </div>
     </div>
   );
+}
+
+export default function AdminRolesPage() {
+  return <Suspense fallback={<p>Đang tải phân quyền…</p>}><UserPermissionsPage /></Suspense>;
 }

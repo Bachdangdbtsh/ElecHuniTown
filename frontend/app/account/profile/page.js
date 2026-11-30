@@ -17,20 +17,22 @@ export default function AccountProfilePage() {
   const [phone, setPhone] = useState('');
   const [profileMsg, setProfileMsg] = useState('');
   const [profileErr, setProfileErr] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passMsg, setPassMsg] = useState('');
   const [passErr, setPassErr] = useState('');
+  const [passSaving, setPassSaving] = useState(false);
 
   useEffect(() => {
     const refreshUser = () => apiFetch('/auth/me')
       .then((d) => {
         setUser(d);
-        setFullName(d.fullName || '');
-        setPhone(d.phone || '');
+        setLoadError('');
       })
-      .catch(() => {});
+      .catch((error) => setLoadError(error.message));
     refreshUser();
     window.addEventListener('focus', refreshUser);
     return () => window.removeEventListener('focus', refreshUser);
@@ -40,16 +42,19 @@ export default function AccountProfilePage() {
     e.preventDefault();
     setProfileMsg('');
     setProfileErr('');
+    setProfileSaving(true);
     try {
       const updated = await apiFetch('/account-change-requests/profile', {
         method: 'PATCH',
-        body: { fullName, phone },
+        body: { fullName: fullName.trim(), phone: phone.trim() || undefined },
       });
       setUser((prev) => ({ ...prev, ...updated }));
       setProfileMsg('Cập nhật thông tin thành công!');
       setEditProfile(false);
     } catch (err) {
       setProfileErr(err.message);
+    } finally {
+      setProfileSaving(false);
     }
   }
 
@@ -61,6 +66,7 @@ export default function AccountProfilePage() {
       setPassErr('Mật khẩu mới không trùng khớp');
       return;
     }
+    setPassSaving(true);
     try {
       const res = await apiFetch('/auth/change-password', {
         method: 'POST',
@@ -76,10 +82,9 @@ export default function AccountProfilePage() {
       setTimeout(() => router.push('/login'), 1200);
     } catch (err) {
       setPassErr(err.message);
+      setPassSaving(false);
     }
   }
-
-  const lastName = (user?.fullName || '').trim().split(/\s+/).slice(-1)[0] || '—';
 
   return (
     <>
@@ -89,6 +94,8 @@ export default function AccountProfilePage() {
         user={user}
       />
       <div className="eht-content">
+        {loadError && <p className="auth-error" role="alert">{loadError}</p>}
+        {!user ? <div className="eht-card" aria-busy={!loadError}>{loadError ? 'Tải lại trang để thử lại.' : 'Đang tải hồ sơ…'}</div> : <>
         {/* Thông tin cá nhân */}
         <section className="eht-card">
           <div className="eht-card-head">
@@ -96,14 +103,17 @@ export default function AccountProfilePage() {
               <h2 className="eht-card-title">Thông tin cá nhân</h2>
               <p className="eht-card-desc">Xem và cập nhật thông tin tài khoản</p>
             </div>
-            <button
+            {!editProfile && <button
               type="button"
               className="eht-btn eht-btn-sm"
-              onClick={() => setEditProfile((v) => !v)}
-              title="Chỉnh sửa"
+              onClick={() => {
+                setFullName(user.fullName || '');
+                setPhone(user.phone || '');
+                setEditProfile(true);
+              }}
             >
-              ✎
-            </button>
+              Chỉnh sửa
+            </button>}
           </div>
 
           {profileMsg && <div className="auth-success" style={{ marginBottom: 12 }}>{profileMsg}</div>}
@@ -114,10 +124,6 @@ export default function AccountProfilePage() {
               <div>
                 <p className="eht-field-label">Họ và tên</p>
                 <p className="eht-field-value">{user?.fullName || '—'}</p>
-              </div>
-              <div>
-                <p className="eht-field-label">Tên hiển thị</p>
-                <p className="eht-field-value">{lastName}</p>
               </div>
               <div>
                 <p className="eht-field-label">Email</p>
@@ -131,20 +137,20 @@ export default function AccountProfilePage() {
           ) : (
             <form onSubmit={handleUpdateProfile} className="eht-field-grid">
               <div className="form-group">
-                <label>Họ và tên</label>
-                <input className="form-control" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+                <label htmlFor="profile-name">Họ và tên</label>
+                <input id="profile-name" autoComplete="name" className="form-control" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
               </div>
               <div className="form-group">
-                <label>Số điện thoại</label>
-                <input className="form-control" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <label htmlFor="profile-phone">Số điện thoại</label>
+                <input id="profile-phone" type="tel" autoComplete="tel" className="form-control" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </div>
               <div className="form-group">
-                <label>Email</label>
-                <input className="form-control" value={user?.email || ''} disabled />
+                <label htmlFor="profile-email">Email</label>
+                <input id="profile-email" className="form-control" value={user?.email || ''} readOnly />
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-                <button type="button" className="eht-btn" onClick={() => setEditProfile(false)}>Hủy</button>
-                <button type="submit" className="eht-btn eht-btn-primary">Lưu</button>
+                <button type="button" className="eht-btn" disabled={profileSaving} onClick={() => setEditProfile(false)}>Hủy</button>
+                <button type="submit" className="eht-btn eht-btn-primary" disabled={profileSaving}>{profileSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
               </div>
             </form>
           )}
@@ -172,9 +178,7 @@ export default function AccountProfilePage() {
               <h2 className="eht-card-title">Đổi mật khẩu</h2>
               <p className="eht-card-desc">Giữ an toàn cho tài khoản của bạn</p>
             </div>
-            <button type="button" className="eht-btn eht-btn-sm" onClick={() => setEditPass((v) => !v)} title="Đổi mật khẩu">
-              ✎
-            </button>
+            {!editPass && <button type="button" className="eht-btn eht-btn-sm" onClick={() => setEditPass(true)}>Đổi mật khẩu</button>}
           </div>
 
           {passMsg && <div className="auth-success" style={{ marginBottom: 12 }}>{passMsg}</div>}
@@ -189,31 +193,35 @@ export default function AccountProfilePage() {
                   Nhấn chỉnh sửa để đặt mật khẩu mới (tối thiểu 8 ký tự, có hoa, thường, số).
                 </p>
               </div>
-              <button type="button" className="eht-btn" onClick={() => setEditPass(true)}>
-                ✎ Đổi mật khẩu
-              </button>
             </div>
           ) : (
             <form onSubmit={handleChangePassword} style={{ display: 'grid', gap: 12, maxWidth: 420 }}>
               <div className="form-group">
-                <label>Mật khẩu hiện tại</label>
-                <input type="password" className="form-control" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+                <label htmlFor="profile-current-password">Mật khẩu hiện tại</label>
+                <input id="profile-current-password" autoComplete="current-password" type="password" className="form-control" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
               </div>
               <div className="form-group">
-                <label>Mật khẩu mới</label>
-                <input type="password" className="form-control" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} placeholder="≥8, hoa + thường + số" />
+                <label htmlFor="profile-new-password">Mật khẩu mới</label>
+                <input id="profile-new-password" autoComplete="new-password" type="password" className="form-control" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} placeholder="Tối thiểu 8 ký tự, có chữ hoa, chữ thường và số" />
               </div>
               <div className="form-group">
-                <label>Xác nhận mật khẩu mới</label>
-                <input type="password" className="form-control" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} />
+                <label htmlFor="profile-confirm-password">Xác nhận mật khẩu mới</label>
+                <input id="profile-confirm-password" autoComplete="new-password" type="password" className="form-control" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} />
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" className="eht-btn" onClick={() => setEditPass(false)}>Hủy</button>
-                <button type="submit" className="eht-btn eht-btn-primary">Lưu mật khẩu</button>
+                <button type="button" className="eht-btn" disabled={passSaving} onClick={() => {
+                  setEditPass(false);
+                  setCurrentPassword('');
+                  setNewPassword('');
+                  setConfirmPassword('');
+                  setPassErr('');
+                }}>Hủy</button>
+                <button type="submit" className="eht-btn eht-btn-primary" disabled={passSaving}>{passSaving ? 'Đang lưu…' : 'Lưu mật khẩu'}</button>
               </div>
             </form>
           )}
         </section>
+        </>}
       </div>
     </>
   );

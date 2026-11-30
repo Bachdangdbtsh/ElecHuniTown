@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { FiChevronDown, FiLogOut, FiUser } from 'react-icons/fi';
 import { useRouter } from 'next/navigation';
 import { apiPost } from '@/lib/api';
 import Avatar from '@/app/(common)/Avatar';
@@ -20,9 +21,6 @@ function initials(name) {
 export default function AdminTopBar({ user }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [today] = useState(() => new Date().toLocaleDateString('vi-VN', {
-    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Ho_Chi_Minh',
-  }));
   const ref = useRef(null);
 
   useEffect(() => {
@@ -44,35 +42,27 @@ export default function AdminTopBar({ user }) {
   return (
     <header className="eht-top">
       <div className="eht-top-left">
-        <p className="eht-top-meta" style={{ margin: 0, textTransform: 'capitalize' }}>
-          {today || '…'}
-        </p>
-        <p className="eht-top-status" style={{ margin: '4px 0 0' }}>
-          <span className="eht-dot" /> Hệ thống vận hành ổn định
-        </p>
+        <p className="eht-workspace-label">Quản trị hệ thống</p>
       </div>
       <div className="eht-top-right">
         <BellIcon user={user} />
-        <button type="button" className="eht-icon-btn" title="Cài đặt">
-          ⚙
-        </button>
         <div ref={ref} style={{ position: 'relative' }}>
-          <button type="button" className="eht-user-chip" onClick={() => setOpen((v) => !v)}>
+          <button type="button" className="eht-user-chip" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
             <Avatar src={user?.avatar} alt="" size={40} fallback={initials(user?.fullName)} className="eht-avatar" />
             <span>
-              <p className="eht-user-label">Tài khoản quản lý</p>
-              <p className="eht-user-name">Chào mừng, Quản trị viên!</p>
+              <span className="eht-user-name">{user?.fullName || "Quản trị viên"}</span>
+              <span className="eht-user-label">Quản trị viên</span>
             </span>
-            <span style={{ opacity: 0.5 }}>▾</span>
+            <FiChevronDown aria-hidden="true" />
           </button>
           {open && (
             <div className="eht-dropdown">
               <p style={{ margin: '4px 12px 8px', fontSize: 12, color: '#64748b' }}>{user?.fullName}</p>
               <Link href="/account/profile" onClick={() => setOpen(false)}>
-                👤 Hồ sơ
+                <FiUser aria-hidden="true" /> Hồ sơ
               </Link>
               <button type="button" className="danger" onClick={logout}>
-                ↪ Đăng xuất
+                <FiLogOut aria-hidden="true" /> Đăng xuất
               </button>
             </div>
           )}

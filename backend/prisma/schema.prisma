@@ -33,6 +33,7 @@ model Permission {
   groupId Int
   group   PermissionGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
   roles   RolePermission[]
+  userOverrides UserPermissionOverride[]
 
   @@index([groupId])
 }
@@ -44,6 +45,17 @@ model RolePermission {
   role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
   @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model UserPermissionOverride {
+  userId Int
+  permissionId Int
+  allowed Boolean
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
   @@index([permissionId])
 }
 
@@ -71,6 +83,7 @@ model User {
   confirmedOrders       Order[]                @relation("OrderConfirmedBy")
   orders                Order[]                @relation("OrderCustomer")
   passwordResetTokens   PasswordResetToken[]
+  permissionOverrides   UserPermissionOverride[]
   recipientInfos        RecipientInfo[]
   returnsHandled        ReturnRequest[]        @relation("ReturnHandledBy")
   ordersRefunded        ReturnRequest[]        @relation("OrderRefundedBy")

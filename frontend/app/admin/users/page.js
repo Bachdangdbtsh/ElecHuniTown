@@ -24,17 +24,19 @@ export default function AdminUsersPage() {
   };
 
   const usersState = useApi('/admin/users', query);
+  const adminState = useApi('/auth/me');
+  const adminPermissions = adminState.data?.permissions ?? [];
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
+      <div className="eht-section-head">
         <div>
           <h1 className="eht-page-title">Quản lý tài khoản</h1>
           <p className="eht-page-sub">Quản lý tài khoản khách hàng, nhân viên và đối tác</p>
         </div>
-        <button type="button" className="eht-btn eht-btn-primary" onClick={() => setIsModalOpen(true)}>
-          + Tạo tài khoản nhân viên
-        </button>
+        {adminPermissions.includes('USER_CREATE_STAFF') && (
+          <button type="button" className="eht-btn eht-btn-primary" onClick={() => setIsModalOpen(true)}>+ Tạo tài khoản nội bộ</button>
+        )}
       </div>
 
       <div className="eht-kpi-row">
@@ -57,15 +59,15 @@ export default function AdminUsersPage() {
       </div>
 
       {/* Bộ lọc */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+      <div className="eht-user-filters">
         <select
-          className="st-segment-btn"
+          className="form-control"
+          aria-label="Lọc theo vai trò"
           value={role}
           onChange={(e) => {
             setRole(e.target.value);
             setPage(1);
           }}
-          style={{ border: '1.5px solid var(--ink)', borderRadius: 8 }}
         >
           <option value="all">Tất cả vai trò</option>
           <option value="CUSTOMER">Khách hàng</option>
@@ -75,13 +77,13 @@ export default function AdminUsersPage() {
         </select>
 
         <select
-          className="st-segment-btn"
+          className="form-control"
+          aria-label="Lọc theo trạng thái"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
             setPage(1);
           }}
-          style={{ border: '1.5px solid var(--ink)', borderRadius: 8 }}
         >
           <option value="all">Tất cả trạng thái</option>
           <option value="active">Đang hoạt động</option>
@@ -89,10 +91,10 @@ export default function AdminUsersPage() {
         </select>
 
         <input
-          type="text"
-          className="form-control"
-          placeholder="Tìm theo tên, email, sđt..."
-          style={{ maxWidth: 280 }}
+          type="search"
+          className="form-control eht-user-search"
+          aria-label="Tìm người dùng"
+          placeholder="Tìm tên, email hoặc số điện thoại"
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -100,7 +102,7 @@ export default function AdminUsersPage() {
           }}
         />
 
-        <button type="button" className="adm-btn" onClick={usersState.reload} style={{ marginLeft: 'auto' }}>
+        <button type="button" className="eht-btn" onClick={usersState.reload}>
           Làm mới
         </button>
       </div>
@@ -115,12 +117,10 @@ export default function AdminUsersPage() {
         {(d) => (
           <>
           <div className="adm-table-wrap">
-            <table className="adm-table">
+            <table className="adm-table admin-data-table">
               <thead>
                 <tr>
-                  <th>Mã</th>
-                  <th>Họ và tên</th>
-                  <th>Email</th>
+                  <th scope="col">Người dùng</th>
                   <th>Điện thoại</th>
                   <th>Vai trò</th>
                   <th>Trạng thái</th>
@@ -131,9 +131,12 @@ export default function AdminUsersPage() {
               <tbody>
                 {d.items.map((u) => (
                   <tr key={u.id}>
-                    <td style={{ fontWeight: 700 }}>{u.userCode}</td>
-                    <td>{u.fullName}</td>
-                    <td>{u.email}</td>
+                    <td>
+                      <div className="admin-table-person">
+                        <span className="admin-initials" aria-hidden="true">{u.fullName?.trim().split(/\s+/).slice(-2).map((word) => word[0]).join('')}</span>
+                        <div><strong>{u.fullName}</strong><small>{u.email}</small><small>{u.userCode}</small></div>
+                      </div>
+                    </td>
                     <td>{u.phone || '—'}</td>
                     <td>{u.roleName}</td>
                     <td>
@@ -146,15 +149,13 @@ export default function AdminUsersPage() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <button
                           type="button"
-                          className="adm-btn"
-                          style={{ padding: '4px 10px', fontSize: 12 }}
+                          className="eht-btn eht-btn-sm"
+                          aria-haspopup="dialog"
                           onClick={() => setSelectedUserId(u.id)}
                         >
                           Chi tiết
                         </button>
-                        {!u.isActive && (
-                          <span className="adm-badge adm-badge-locked">Bị khóa</span>
-                        )}
+
                       </div>
                     </td>
                   </tr>
@@ -169,7 +170,9 @@ export default function AdminUsersPage() {
               </span>
               <nav aria-label="Phân trang người dùng" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                 <button type="button" className="adm-btn" disabled={usersState.status === 'loading' || page === 1} onClick={() => setPage((p) => p - 1)}>« Trước</button>
-                {Array.from({ length: d.pagination.totalPages }, (_, i) => i + 1).map((p) => (
+                {Array.from({ length: Math.min(d.pagination.totalPages, 5) }, (_, i) =>
+                  Math.max(1, Math.min(d.pagination.page - 2, d.pagination.totalPages - 4)) + i
+                ).map((p) => (
                   <button
                     key={p}
                     type="button"
@@ -199,6 +202,9 @@ export default function AdminUsersPage() {
       <UserDrawer
         key={selectedUserId ?? 'closed'}
         userId={selectedUserId}
+        ownAccount={adminState.data?.id === selectedUserId}
+        canChangeStatus={adminPermissions.includes('USER_LOCK')}
+        canManagePermissions={adminPermissions.includes('ROLE_MANAGE')}
         onClose={() => setSelectedUserId(null)}
         onRefresh={usersState.reload}
       />

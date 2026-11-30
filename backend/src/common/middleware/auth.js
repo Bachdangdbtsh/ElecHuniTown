@@ -3,6 +3,7 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../error/AppError.js';
 import { isSessionInvalidated } from '../sessionInvalidation.js';
+import { effectivePermissions, permissionOverridesInclude } from '../permissions.js';
 
 /**
  * Xác thực JWT từ Authorization Bearer hoặc cookie httpOnly `token`.
@@ -37,6 +38,7 @@ export async function authenticate(req, res, next) {
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
       include: {
+        permissionOverrides: permissionOverridesInclude,
         role: {
           include: {
             permissions: {
@@ -65,7 +67,7 @@ export async function authenticate(req, res, next) {
       throw new AppError(403, 'ROLE_MISSING', 'Tài khoản chưa được gán vai trò');
     }
 
-    const permissions = (user.role.permissions || []).map((rp) => rp.permission.code);
+    const permissions = effectivePermissions(user);
 
     req.user = {
       id: user.id,
@@ -75,6 +77,7 @@ export async function authenticate(req, res, next) {
       role: user.role.code,
       roleId: user.role.id,
       permissions,
+      deniedPermissions: user.permissionOverrides.filter(({ allowed }) => !allowed).map(({ permission }) => permission.code),
     };
 
     next();
@@ -108,8 +111,8 @@ export function requirePermissionOrRole(permissionCode, ...roleCodes) {
     }
 
     if (
-      !req.user.permissions?.includes(permissionCode)
-      && !roleCodes.includes(req.user.role)
+      req.user.deniedPermissions?.includes(permissionCode)
+      || (!req.user.permissions?.includes(permissionCode) && !roleCodes.includes(req.user.role))
     ) {
       throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền thực hiện chức năng này');
     }

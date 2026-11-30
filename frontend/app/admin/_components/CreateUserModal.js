@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { FiX } from 'react-icons/fi';
 import { apiPost } from '@/lib/api';
 
 export default function CreateUserModal({ isOpen, onClose, onSuccess }) {
@@ -38,17 +39,17 @@ export default function CreateUserModal({ isOpen, onClose, onSuccess }) {
 
   return (
     <div className="adm-modal-overlay">
-      <div className="adm-modal">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700 }}>Tạo tài khoản nhân viên</h2>
-          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer' }}>
-            ✕
+      <div className="adm-modal admin-create-modal" role="dialog" aria-modal="true" aria-labelledby="admin-create-title">
+        <div className="admin-card-heading">
+          <h2 id="admin-create-title">Tạo tài khoản nội bộ</h2>
+          <button type="button" className="eht-icon-btn" onClick={onClose} aria-label="Đóng biểu mẫu">
+            <FiX aria-hidden="true" />
           </button>
         </div>
 
         {error && <div className="auth-error" style={{ marginBottom: 12 }}>{error}</div>}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={handleSubmit} className="admin-create-form">
           <div className="form-group">
             <label htmlFor="modal-name">Họ và tên</label>
             <input
@@ -113,12 +114,12 @@ export default function CreateUserModal({ isOpen, onClose, onSuccess }) {
             />
           </div>
 
-          <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-            <button type="submit" className="adm-btn" style={{ background: 'var(--ink)', color: '#fff', flex: 1 }} disabled={loading}>
-              {loading ? 'Đang tạo...' : 'Tạo tài khoản'}
-            </button>
-            <button type="button" className="adm-btn" onClick={onClose} style={{ flex: 1 }}>
+          <div className="admin-inline-actions">
+            <button type="button" className="eht-btn" onClick={onClose}>
               Hủy
+            </button>
+            <button type="submit" className="eht-btn eht-btn-primary" disabled={loading}>
+              {loading ? 'Đang tạo…' : 'Tạo tài khoản'}
             </button>
           </div>
         </form>

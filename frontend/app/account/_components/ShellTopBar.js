@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { FiChevronDown, FiLogOut, FiUser } from 'react-icons/fi';
 import Avatar from '@/app/(common)/Avatar';
 import { useRouter } from 'next/navigation';
 import { apiPost } from '@/lib/api';
@@ -74,26 +75,23 @@ export default function ShellTopBar({ title, subtitle, user, action }) {
           {workspaceLink.label}
         </Link>}
         <BellIcon user={user} />
-        <Link href="/account/profile" className="eht-icon-btn" title="Cài đặt" aria-label="Cài đặt">
-          ⚙
-        </Link>
         <div ref={ref} style={{ position: 'relative' }}>
-          <button type="button" className="eht-user-chip" onClick={() => setOpen((v) => !v)}>
+          <button type="button" className="eht-user-chip" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
             <Avatar src={user?.avatar} alt="" size={40} fallback={initials(user?.fullName)} className="eht-avatar" />
             <span>
-              <p className="eht-user-label">{userLabel ? `Tài khoản ${userLabel}` : 'Tài khoản'}</p>
-              <p className="eht-user-name">Xin chào, {user?.fullName?.split(' ').slice(-1)[0] || '…'}!</p>
+              <span className="eht-user-name">{user?.fullName || 'Tài khoản'}</span>
+              {userLabel && <span className="eht-user-label">{userLabel}</span>}
             </span>
-            <span style={{ opacity: 0.5 }}>▾</span>
+            <FiChevronDown aria-hidden="true" />
           </button>
           {open && (
             <div className="eht-dropdown">
               <p style={{ margin: '4px 12px 8px', fontSize: 12, color: 'var(--eht-muted)' }}>{user?.fullName}</p>
               <Link href="/account/profile" onClick={() => setOpen(false)}>
-                👤 Hồ sơ của tôi
+                <FiUser aria-hidden="true" /> Hồ sơ của tôi
               </Link>
               <button type="button" className="danger" onClick={logout}>
-                ↪ Đăng xuất
+                <FiLogOut aria-hidden="true" /> Đăng xuất
               </button>
             </div>
           )}

@@ -1,0 +1,10 @@
+CREATE TABLE "UserPermissionOverride" (
+    "userId" INTEGER NOT NULL,
+    "permissionId" INTEGER NOT NULL,
+    "allowed" BOOLEAN NOT NULL,
+    CONSTRAINT "UserPermissionOverride_pkey" PRIMARY KEY ("userId", "permissionId"),
+    CONSTRAINT "UserPermissionOverride_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "UserPermissionOverride_permissionId_fkey" FOREIGN KEY ("permissionId") REFERENCES "Permission"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX "UserPermissionOverride_permissionId_idx" ON "UserPermissionOverride"("permissionId");

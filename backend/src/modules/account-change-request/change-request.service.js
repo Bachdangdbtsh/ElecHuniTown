@@ -4,15 +4,6 @@ import * as repo from './change-request.repository.js';
 import { notify } from '../../utils/notify.js';
 
 export async function requestAccountChange(userId, { reason, changes }) {
-  const pending = await repo.findPendingRequestByUser(userId);
-  if (pending) {
-    throw new AppError(
-      400,
-      'PENDING_REQUEST_EXISTS',
-      'Bạn đang có một yêu cầu thay đổi thông tin chưa được xử lý. Vui lòng chờ quản trị viên phê duyệt',
-    );
-  }
-
   const currentUser = await prisma.user.findUnique({
     where: { id: userId },
     include: { role: { select: { code: true } } },

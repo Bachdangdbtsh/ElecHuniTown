@@ -5,13 +5,14 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../common/error/AppError.js';
 import { invalidateUserSessions } from '../../common/sessionInvalidation.js';
 import * as repo from './auth.repository.js';
+import { effectivePermissions } from '../../common/permissions.js';
 
 function hashToken(rawToken) {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
 function sanitizeUser(user) {
-  const permissions = user.role?.permissions?.map((rp) => rp.permission.code) || [];
+  const permissions = effectivePermissions(user);
   return {
     id: user.id,
     email: user.email,

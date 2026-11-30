@@ -4,6 +4,7 @@ import { AppError } from '../../common/error/AppError.js';
 import * as repo from './admin.repository.js';
 import { notify } from '../../utils/notify.js';
 import { prisma } from '../../lib/prisma.js';
+import { effectivePermissions } from '../../common/permissions.js';
 
 export async function createInternalUser(payload) {
   const existingEmail = await repo.findUserByEmail(payload.email);
@@ -106,8 +107,8 @@ export async function getUserDetail(userId) {
     throw new AppError(404, 'USER_NOT_FOUND', 'Người dùng không tồn tại');
   }
 
-  const permissions = user.role.permissions.map((rp) => rp.permission.code);
-  const totalOrders = user.orders?.length ?? 0;
+  const permissions = effectivePermissions(user);
+  const totalOrders = user._count.orders;
 
   return {
     id: user.id,
@@ -220,7 +221,10 @@ export async function reviewChangeRequest(requestId, adminId, status) {
 }
 
 export async function getAccessAnalytics(query) {
-  const startDate = new Date(Date.now() - query.days * 86400000);
+  const dayMs = 86400000;
+  const vietnamOffsetMs = 7 * 3600000;
+  const startOfToday = Math.floor((Date.now() + vietnamOffsetMs) / dayMs) * dayMs - vietnamOffsetMs;
+  const startDate = new Date(startOfToday - (query.days - 1) * dayMs);
   const logs = await repo.getLoginLogs(startDate, query.userId);
 
   const activeDaysSet = new Set();
@@ -228,16 +232,19 @@ export async function getAccessAnalytics(query) {
   const weekdayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const hourBuckets = Array.from({ length: 24 }, (_, i) => ({ hour: i, count: 0 }));
   const userStatsMap = new Map();
+  let totalSessions = 0;
 
   for (const log of logs) {
-    const d = new Date(log.createdAt);
+    if (!log.success) continue;
+    totalSessions += 1;
+    const d = new Date(log.createdAt.getTime() + vietnamOffsetMs);
     const dateStr = d.toISOString().slice(0, 10);
     activeDaysSet.add(dateStr);
 
-    const dayOfWeek = weekdayNames[d.getDay()];
+    const dayOfWeek = weekdayNames[d.getUTCDay()];
     weekdayHours[dayOfWeek] = (weekdayHours[dayOfWeek] || 0) + 1;
 
-    const hour = d.getHours();
+    const hour = d.getUTCHours();
     hourBuckets[hour].count += 1;
 
     if (log.userId && log.user) {
@@ -257,8 +264,8 @@ export async function getAccessAnalytics(query) {
     }
   }
 
-  let peakHour = '09:00';
-  let maxCount = -1;
+  let peakHour = null;
+  let maxCount = 0;
   for (const b of hourBuckets) {
     if (b.count > maxCount) {
       maxCount = b.count;
@@ -282,7 +289,9 @@ export async function getAccessAnalytics(query) {
   return {
     daysConfigured: query.days,
     activeDaysCount: activeDaysSet.size,
-    totalSessions: logs.length,
+    totalSessions,
+    failedLogins: logs.length - totalSessions,
+    activeUsersCount: userStatsMap.size,
     peakHour,
     weekdayDistribution: weekdayHours,
     hourlyDistribution: hourBuckets,

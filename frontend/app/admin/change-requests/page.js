@@ -9,18 +9,23 @@ export default function AdminChangeRequestsPage() {
   const requestsState = useApi('/admin/change-requests');
   const [feedback, setFeedback] = useState('');
   const [feedbackErr, setFeedbackErr] = useState('');
+  const [reviewing, setReviewing] = useState(null);
 
   async function handleReview(id, status) {
     const actionText = status === 'APPROVED' ? 'phê duyệt' : 'từ chối';
     if (!confirm(`Bạn có chắc chắn muốn ${actionText} yêu cầu này?`)) return;
     setFeedback('');
     setFeedbackErr('');
+    setReviewing(id);
     try {
       await apiPatch(`/admin/change-requests/${id}/review`, { status });
       setFeedback(`Đã ${actionText} thành công.`);
       requestsState.reload();
     } catch (err) {
       setFeedbackErr(err.message);
+      if (err.code === 'REQUEST_ALREADY_PROCESSED') requestsState.reload();
+    } finally {
+      setReviewing(null);
     }
   }
 
@@ -45,7 +50,7 @@ export default function AdminChangeRequestsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {requests.map((r) => (
               <div key={r.id} className="st-panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="admin-card-heading">
                   <div>
                     <span className="adm-badge adm-badge-pending">{r.requestCode} · Đang chờ</span>
                     <strong style={{ marginLeft: 10, fontSize: 15 }}>{r.requesterName}</strong>
@@ -61,12 +66,12 @@ export default function AdminChangeRequestsPage() {
                 </p>
 
                 {/* So sánh giá trị cũ và mới */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, background: 'var(--mint-soft)', padding: 14, borderRadius: 10 }}>
+                <div className="eht-field-grid eht-request-comparison">
                   <div>
                     <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Thông tin hiện tại</p>
-                    <p style={{ fontSize: 13, marginTop: 4 }}>Email: {r.previous?.email}</p>
-                    <p style={{ fontSize: 13 }}>SĐT: {r.previous?.phone || '—'}</p>
-                    <p style={{ fontSize: 13 }}>Tên: {r.previous?.fullName}</p>
+                    {r.changes?.email && <p style={{ fontSize: 13 }}>Email: {r.previous?.email || '—'}</p>}
+                    {r.changes?.phone && <p style={{ fontSize: 13 }}>SĐT: {r.previous?.phone || '—'}</p>}
+                    {r.changes?.fullName && <p style={{ fontSize: 13 }}>Tên: {r.previous?.fullName || '—'}</p>}
                   </div>
                   <div>
                     <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--up)', textTransform: 'uppercase' }}>Thông tin thay đổi mới</p>
@@ -79,19 +84,19 @@ export default function AdminChangeRequestsPage() {
                 <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
                   <button
                     type="button"
-                    className="adm-btn"
-                    style={{ color: 'var(--down)', borderColor: 'var(--down)' }}
+                    className="eht-btn admin-danger-button"
+                    disabled={reviewing !== null}
                     onClick={() => handleReview(r.id, 'REJECTED')}
                   >
                     Từ chối
                   </button>
                   <button
                     type="button"
-                    className="adm-btn"
-                    style={{ background: 'var(--ink)', color: '#fff' }}
+                    className="eht-btn eht-btn-primary"
+                    disabled={reviewing !== null}
                     onClick={() => handleReview(r.id, 'APPROVED')}
                   >
-                    Phê duyệt
+                    {reviewing === r.id ? 'Đang xử lý…' : 'Phê duyệt'}
                   </button>
                 </div>
               </div>

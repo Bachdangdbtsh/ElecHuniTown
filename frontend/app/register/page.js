@@ -54,8 +54,8 @@ export default function RegisterPage() {
       <div className="auth-card">
         <div className="auth-header">
           <BrandLogo variant="authMark" className="auth-brand-mark" />
-          <p className="auth-logo">ElecHuniTown</p>
-          <p className="auth-subtitle">Thiết bị gia dụng thông minh cho cuộc sống sinh viên</p>
+          <h1 className="auth-logo">Tạo tài khoản</h1>
+          <p className="auth-subtitle">Tài khoản ElecHuniTown</p>
         </div>
 
         <div className="auth-tabs">

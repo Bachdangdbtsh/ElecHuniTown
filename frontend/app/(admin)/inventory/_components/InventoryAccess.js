@@ -19,6 +19,10 @@ export default function InventoryAccess({ children }) {
           router.replace(currentUser.role === 'ADMIN' ? '/admin/dashboard' : '/account/overview');
           return;
         }
+        if (!currentUser.permissions?.includes('INVENTORY_VIEW')) {
+          setStatus('forbidden');
+          return;
+        }
         setUser(currentUser);
         setStatus('ready');
       })
@@ -32,7 +36,7 @@ export default function InventoryAccess({ children }) {
   if (status !== 'ready') {
     return (
       <div className="inv-access-state" role="status">
-        Đang xác thực tài khoản…
+        {status === 'forbidden' ? 'Tài khoản của bạn không có quyền xem kho hàng.' : 'Đang xác thực tài khoản…'}
       </div>
     );
   }

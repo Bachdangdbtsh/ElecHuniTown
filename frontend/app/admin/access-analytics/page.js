@@ -9,8 +9,8 @@ export default function AccessAnalyticsPage() {
   const analyticsState = useApi('/admin/access-analytics', { days });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+    <div className="admin-analytics">
+      <header className="eht-section-head">
         <div>
           <h1 style={{ fontSize: 28, fontWeight: 800 }}>Phân tích truy cập</h1>
           <p style={{ fontSize: 14, color: 'var(--muted)', marginTop: 4 }}>
@@ -31,7 +31,7 @@ export default function AccessAnalyticsPage() {
             </button>
           ))}
         </div>
-      </div>
+      </header>
 
       <AsyncSection state={analyticsState} minHeight={300}>
         {(data) => {
@@ -56,17 +56,22 @@ export default function AccessAnalyticsPage() {
                 <div className="adm-kpi-card">
                   <p className="adm-kpi-title">Giờ cao điểm</p>
                   <p className="adm-kpi-value" style={{ color: 'var(--ink)' }}>
-                    {data.peakHour}
+                    {data.peakHour ?? '—'}
                   </p>
                 </div>
                 <div className="adm-kpi-card">
-                  <p className="adm-kpi-title">Top người dùng</p>
-                  <p className="adm-kpi-value">{data.topUsers?.length ?? 0}</p>
+                  <p className="adm-kpi-title">Người dùng hoạt động</p>
+                  <p className="adm-kpi-value">{data.activeUsersCount ?? '—'}</p>
+                </div>
+                <div className="adm-kpi-card">
+                  <p className="adm-kpi-title">Đăng nhập thất bại</p>
+                  <p className="adm-kpi-value">{data.failedLogins ?? '—'}</p>
                 </div>
               </div>
 
-              <div className="st-panel">
-                <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>Mức sử dụng theo thứ</h2>
+              <div className="admin-analytics-grid">
+              <section className="st-panel admin-analytics-card">
+                <h2>Mức sử dụng theo thứ</h2>
                 <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16 }}>
                   Tổng phiên đăng nhập theo từng ngày trong tuần
                 </p>
@@ -76,10 +81,10 @@ export default function AccessAnalyticsPage() {
                       <span style={{ width: 28, fontWeight: 700, color: 'var(--muted)' }}>{day}</span>
                       <div style={{ flex: 1, height: 20, background: 'rgba(0,0,0,0.05)', borderRadius: 6, overflow: 'hidden' }}>
                         <div
+                          className="admin-weekday-fill"
                           style={{
                             height: '100%',
                             width: `${(Number(count) / maxDay) * 100}%`,
-                            background: 'var(--accent, #649c75)',
                             borderRadius: 6,
                             minWidth: count ? 4 : 0,
                           }}
@@ -89,14 +94,14 @@ export default function AccessAnalyticsPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
 
-              <div className="st-panel">
-                <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 8 }}>Hoạt động theo giờ</h2>
+              <section className="st-panel admin-analytics-card">
+                <h2>Hoạt động theo giờ</h2>
                 <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16 }}>
-                  Phân bố phiên trong ngày (cao điểm: {data.peakHour})
+                  Giờ Việt Nam · {data.peakHour ? `Cao điểm ${data.peakHour}` : 'Chưa có phiên đăng nhập'}
                 </p>
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 160 }}>
+                <div className="admin-hour-chart">
                   {hours.map((h) => {
                     const isPeak = `${String(h.hour).padStart(2, '0')}:00` === data.peakHour;
                     return (
@@ -105,10 +110,9 @@ export default function AccessAnalyticsPage() {
                         title={`${String(h.hour).padStart(2, '0')}:00 · ${h.count} phiên`}
                         style={{
                           flex: 1,
-                          height: `${Math.max(2, (h.count / maxHour) * 100)}%`,
-                          background: isPeak ? 'var(--ink, #000)' : 'var(--structural, #8fe3a9)',
+                          height: `${(h.count / maxHour) * 100}%`,
+                          background: isPeak ? '#087653' : '#9bd7c0',
                           borderRadius: '3px 3px 0 0',
-                          minHeight: 2,
                         }}
                       />
                     );
@@ -121,11 +125,13 @@ export default function AccessAnalyticsPage() {
                   <span>18</span>
                   <span>23</span>
                 </div>
+              </section>
               </div>
 
-              <div className="st-panel">
-                <h2 style={{ fontSize: 17, fontWeight: 700, marginBottom: 16 }}>Người dùng hoạt động nhiều nhất</h2>
-                <table className="adm-table">
+              <section className="st-panel admin-analytics-card">
+                <h2>Người dùng hoạt động nhiều nhất</h2>
+                <div className="adm-table-wrap">
+                <table className="adm-table admin-data-table">
                   <thead>
                     <tr>
                       <th>#</th>
@@ -159,7 +165,8 @@ export default function AccessAnalyticsPage() {
                     )}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </section>
             </>
           );
         }}

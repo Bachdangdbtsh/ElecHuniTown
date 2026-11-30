@@ -1,4 +1,6 @@
 import { prisma } from '../../lib/prisma.js';
+import { permissionOverridesInclude } from '../../common/permissions.js';
+import { AppError } from '../../common/error/AppError.js';
 
 export async function findUserByEmail(email) {
   return prisma.user.findUnique({
@@ -92,6 +94,7 @@ export async function findUserDetailById(id) {
   return prisma.user.findUnique({
     where: { id },
     include: {
+      permissionOverrides: permissionOverridesInclude,
       role: {
         include: {
           permissions: {
@@ -101,9 +104,7 @@ export async function findUserDetailById(id) {
           },
         },
       },
-      orders: {
-        select: { id: true },
-      },
+      _count: { select: { orders: true } },
       customer: true,
       staff: true,
       shopOwner: true,
@@ -153,14 +154,17 @@ export async function findChangeRequestById(id) {
 
 export async function resolveChangeRequest({ requestId, reviewedById, status, changes, requestedUserId }) {
   return prisma.$transaction(async (tx) => {
-    const updatedRequest = await tx.accountChangeRequest.update({
-      where: { id: requestId },
+    const result = await tx.accountChangeRequest.updateMany({
+      where: { id: requestId, status: 'PENDING' },
       data: {
         status,
         reviewedById,
         reviewedAt: new Date(),
       },
     });
+    if (!result.count) {
+      throw new AppError(409, 'REQUEST_ALREADY_PROCESSED', 'Yêu cầu đã được xử lý. Hãy tải lại danh sách.');
+    }
 
     if (status === 'APPROVED') {
       const updateData = {};
@@ -176,7 +180,6 @@ export async function resolveChangeRequest({ requestId, reviewedById, status, ch
       }
     }
 
-    return updatedRequest;
   });
 }
 
@@ -190,13 +193,16 @@ export async function getLoginLogs(startDate, userId) {
 
   return prisma.loginHistory.findMany({
     where,
-    include: {
+    select: {
+      success: true,
+      createdAt: true,
+      userId: true,
       user: {
         select: {
           id: true,
           fullName: true,
           email: true,
-          role: true,
+          role: { select: { name: true } },
         },
       },
     },

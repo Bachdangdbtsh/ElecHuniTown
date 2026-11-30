@@ -9,6 +9,8 @@ router.use(requireRole('ADMIN'));
 router.use(requirePermission('ROLE_MANAGE'));
 
 router.get('/matrix', c.getMatrix);
+router.get('/users/:id/permissions', c.getUserPermissions);
+router.put('/users/:id/permissions', c.setUserPermissions);
 router.put('/:id/permissions', c.setPermissions);
 
 export default router;

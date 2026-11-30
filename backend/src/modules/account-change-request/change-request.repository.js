@@ -1,14 +1,16 @@
 import { prisma } from '../../lib/prisma.js';
+import { AppError } from '../../common/error/AppError.js';
 
 export async function createRequest({ requestedById, reason, changes, previous }) {
-  return prisma.accountChangeRequest.create({
-    data: {
-      requestedById,
-      reason,
-      changes,
-      previous,
-      status: 'PENDING',
-    },
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${requestedById} FOR UPDATE`;
+    const pending = await tx.accountChangeRequest.findFirst({ where: { requestedById, status: 'PENDING' } });
+    if (pending) {
+      throw new AppError(409, 'PENDING_REQUEST_EXISTS', 'Bạn đang có yêu cầu chưa được xử lý. Vui lòng chờ quản trị viên xét duyệt.');
+    }
+    return tx.accountChangeRequest.create({
+      data: { requestedById, reason, changes, previous, status: 'PENDING' },
+    });
   });
 }
 
@@ -25,15 +27,6 @@ export async function findRequestsByUserId(userId) {
       },
     },
     orderBy: { createdAt: 'desc' },
-  });
-}
-
-export async function findPendingRequestByUser(userId) {
-  return prisma.accountChangeRequest.findFirst({
-    where: {
-      requestedById: userId,
-      status: 'PENDING',
-    },
   });
 }
 

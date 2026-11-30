@@ -7,7 +7,7 @@ export function useApi(path, params) {
   const [tick, setTick] = useState(0);
   const [result, setResult] = useState({ key: null, data: null, error: null });
   const query = params ? new URLSearchParams(params).toString() : null;
-  const key = query === null ? (path ? `${path}#${tick}` : null) : `${path}?${query}#${tick}`;
+  const key = path ? `${path}${query ? `?${query}` : ''}#${tick}` : null;
 
   useEffect(() => {
     if (key === null) return;

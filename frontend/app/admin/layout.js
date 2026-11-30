@@ -2,18 +2,20 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { FiGrid, FiUsers, FiBarChart2, FiClipboard, FiShield } from 'react-icons/fi';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApi } from './_lib/useApi';
 import AdminTopBar from './_components/AdminTopBar';
 import BrandLogo from '@/components/BrandLogo';
 import '../eht-ui.css';
+import './admin-workspace.css';
 
 const MENU = [
-  { label: 'Tổng quan', href: '/admin/dashboard', icon: '▦' },
-  { label: 'Tài khoản người dùng', href: '/admin/users', icon: '☺' },
-  { label: 'Phân tích truy cập', href: '/admin/access-analytics', icon: '▥' },
-  { label: 'Yêu cầu thay đổi', href: '/admin/change-requests', icon: '✓' },
-  { label: 'Vai trò & Phân quyền', href: '/admin/roles', icon: '◎' },
+  { label: 'Tổng quan', href: '/admin/dashboard', icon: FiGrid },
+  { label: 'Tài khoản người dùng', href: '/admin/users', icon: FiUsers, permission: 'USER_VIEW' },
+  { label: 'Phân tích truy cập', href: '/admin/access-analytics', icon: FiBarChart2, permission: 'ACCESS_ANALYTICS_VIEW' },
+  { label: 'Yêu cầu thay đổi', href: '/admin/change-requests', icon: FiClipboard, permission: 'CHANGE_REQUEST_REVIEW' },
+  { label: 'Phân quyền người dùng', href: '/admin/roles', icon: FiShield, permission: 'ROLE_MANAGE' },
 ];
 
 function roleCode(data) {
@@ -78,7 +80,7 @@ export default function AdminLayout({ children }) {
   }
 
   return (
-    <div className="eht-shell">
+    <div className="eht-shell eht-workspace">
       <aside className="eht-side">
         <Link href="/" className="eht-side-brand">
           <BrandLogo className="eht-side-brand-icon" />
@@ -87,15 +89,14 @@ export default function AdminLayout({ children }) {
             <p className="eht-side-brand-sub">Quản trị hệ thống</p>
           </span>
         </Link>
-        <p className="eht-side-label">Menu chính</p>
         <nav aria-label="Menu quản trị">
           <ul className="eht-nav">
-            {MENU.map((item) => {
+            {MENU.filter((item) => !item.permission || userState.data.permissions?.includes(item.permission)).map((item) => {
               const active = pathname === item.href || pathname.startsWith(item.href + '/');
               return (
                 <li key={item.href}>
-                  <Link href={item.href} className={active ? 'active' : undefined}>
-                    <span className="eht-nav-ico">{item.icon}</span>
+                  <Link href={item.href} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined}>
+                    <item.icon className="eht-nav-ico" aria-hidden="true" />
                     {item.label}
                     {item.href.includes('change-requests') && pending > 0 && (
                       <span className="eht-nav-badge">{pending}</span>

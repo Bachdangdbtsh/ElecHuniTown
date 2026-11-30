@@ -73,8 +73,8 @@ export default function ForgotPasswordPage() {
       <div className="auth-card">
         <div className="auth-header">
           <BrandLogo variant="authMark" className="auth-brand-mark" />
-          <p className="auth-logo">ElecHuniTown</p>
-          <p className="auth-subtitle">Khôi phục mật khẩu tài khoản</p>
+          <h1 className="auth-logo">Đặt lại mật khẩu</h1>
+          <p className="auth-subtitle">Sử dụng email đã đăng ký với ElecHuniTown.</p>
         </div>
 
         <p style={{ fontSize: 12, color: 'var(--cust-muted)', marginBottom: 12 }}>

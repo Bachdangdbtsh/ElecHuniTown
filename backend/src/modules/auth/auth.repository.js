@@ -1,9 +1,11 @@
 import { prisma } from '../../lib/prisma.js';
+import { permissionOverridesInclude } from '../../common/permissions.js';
 
 export async function findUserByEmail(email) {
   return prisma.user.findUnique({
     where: { email },
     include: {
+      permissionOverrides: permissionOverridesInclude,
       role: {
         include: {
           permissions: {
@@ -32,6 +34,7 @@ export async function findUserById(id) {
   return prisma.user.findUnique({
     where: { id },
     include: {
+      permissionOverrides: permissionOverridesInclude,
       role: {
         include: {
           permissions: {

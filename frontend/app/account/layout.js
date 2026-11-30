@@ -2,16 +2,17 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { FiGrid, FiUser, FiPackage, FiMapPin } from 'react-icons/fi';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApi } from './_lib/useApi';
 import BrandLogo from '@/components/BrandLogo';
 import '../eht-ui.css';
 
 const menu = [
-  { label: 'Tổng quan', href: '/account/overview', icon: '⌂' },
-  { label: 'Hồ sơ của tôi', href: '/account/profile', icon: '☺' },
-  { label: 'Đơn hàng của tôi', href: '/account/orders', icon: '▣' },
-  { label: 'Sổ địa chỉ', href: '/account/addresses', icon: '⌖' },
+  { label: 'Tổng quan', href: '/account/overview', icon: FiGrid },
+  { label: 'Hồ sơ của tôi', href: '/account/profile', icon: FiUser },
+  { label: 'Đơn hàng của tôi', href: '/account/orders', icon: FiPackage },
+  { label: 'Sổ địa chỉ', href: '/account/addresses', icon: FiMapPin },
 ];
 
 function getRoleCode(user) {
@@ -42,7 +43,7 @@ export default function AccountLayout({ children }) {
   }, [userState.status, router, pathname]);
 
   return (
-    <div className="eht-shell">
+    <div className="eht-shell eht-workspace">
       <aside className="eht-side">
         <Link href="/" className="eht-side-brand">
           <BrandLogo className="eht-side-brand-icon" />
@@ -76,8 +77,8 @@ export default function AccountLayout({ children }) {
               const active = pathname === item.href || pathname.startsWith(item.href + '/');
               return (
                 <li key={item.href}>
-                  <Link href={item.href} className={active ? 'active' : undefined}>
-                    <span className="eht-nav-ico">{item.icon}</span>
+                  <Link href={item.href} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined}>
+                    <item.icon className="eht-nav-ico" aria-hidden="true" />
                     {item.label}
                   </Link>
                 </li>

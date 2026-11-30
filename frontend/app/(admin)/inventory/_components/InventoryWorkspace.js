@@ -69,8 +69,8 @@ export default function InventoryWorkspace({ initialView = 'dashboard', initialS
   const router = useRouter();
   const user = useInventoryUser();
   const permissions = user.permissions || [];
-  const canCreateReceipt = ['SHOP_OWNER', 'STAFF'].includes(user.role) || permissions.includes('STOCK_RECEIPT_CREATE');
-  const canCreateIssue = ['STAFF', 'SHOP_OWNER'].includes(user.role) || permissions.includes('STOCK_ISSUE_CREATE');
+  const canCreateReceipt = permissions.includes('STOCK_RECEIPT_CREATE');
+  const canCreateIssue = permissions.includes('STOCK_ISSUE_CREATE');
   const canAccessRequests = user.role === 'SHOP_OWNER';
   const canApproveReceipt = canAccessRequests && permissions.includes('STOCK_RECEIPT_APPROVE');
   const canApproveIssue = canAccessRequests && permissions.includes('STOCK_ISSUE_APPROVE');

@@ -77,16 +77,11 @@ export default function AddressBookPage() {
       <div className="eht-content">
     <div>
       {pageError && <div className="auth-error" style={{ marginBottom: 12 }}>{pageError}</div>}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
-        <div>
-          <h1 className="cust-title">Sổ địa chỉ giao hàng</h1>
-          <p className="cust-subtitle">Quản lý các địa chỉ nhận hàng thuận tiện cho việc thanh toán</p>
-        </div>
+      <div className="eht-section-head eht-section-actions">
         {!modalOpen && (
           <button
             type="button"
-            className="auth-btn"
-            style={{ padding: '9px 18px', width: 'auto' }}
+            className="eht-btn eht-btn-primary"
             onClick={handleOpenAdd}
           >
             + Thêm địa chỉ mới
@@ -109,7 +104,7 @@ export default function AddressBookPage() {
         emptyText="Bạn chưa lưu địa chỉ nhận hàng nào. Nhấn '+ Thêm địa chỉ mới' để thêm."
       >
         {(addresses) => (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+          <div className="eht-address-grid">
             {addresses.map((item) => (
               <AddressCard
                 key={item.id}
